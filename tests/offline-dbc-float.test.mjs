@@ -15,7 +15,7 @@ const dbc = [
   'SIG_VALTYPE_ 769 F64 : 2;',
 ].join('\n');
 
-const offline = readFileSync('public/offline.html', 'utf8');
+const offline = readFileSync('public/offline.html', 'utf8') + readFileSync('public/offline/dbc.mjs', 'utf8');
 assert.match(offline, /createDbcAccumulator/);
 assert.match(offline, /offlineDbcView/);
 assert.match(offline, /function toPhysical\(data, sig\)\{\s*return window\.__canCodec\.decodePhysical\(data, sig\);/);

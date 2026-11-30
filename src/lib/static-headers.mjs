@@ -1,6 +1,27 @@
-// Static documents keep inline scripts and style attributes. Hashing the
-// large offline page is outside this release, so script-src and style-src
-// still allow 'unsafe-inline'. API responses use a separate, stricter policy.
+// Script sources are local files plus hashes of the few remaining inline
+// bootstraps. Style attributes stay inline because pages still set them.
+// API responses use a separate, stricter policy.
+
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {dirname, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const INLINE_SCRIPT_PAGES = ['public/online.html', 'public/aboutus.html', 'public/community.html', 'public/admin.html'];
+
+function inlineScriptSources() {
+  const sources = [];
+  for (const relative of INLINE_SCRIPT_PAGES) {
+    const html = readFileSync(resolve(root, relative), 'utf8');
+    for (const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) sources.push(match[1]);
+  }
+  return sources;
+}
+
+export function scriptSourceHashes() {
+  return [...new Set(inlineScriptSources().map(source => `'sha256-${createHash('sha256').update(source).digest('base64')}'`))];
+}
 
 export const SECURITY_HEADER_NAMES = [
   'Referrer-Policy',
@@ -25,7 +46,7 @@ export function contentSecurityPolicy(allowLocalBridge = false) {
   if (allowLocalBridge) connect.push(...LOCAL_BRIDGE);
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://cdn.jsdelivr.net",
+    `script-src 'self' https://challenges.cloudflare.com ${scriptSourceHashes().join(' ')}`,
     "style-src 'self' 'unsafe-inline'",
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data: blob:",

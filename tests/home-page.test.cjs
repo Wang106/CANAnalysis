@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 
 const home=fs.readFileSync('public/index.html','utf8');
 const offline=fs.readFileSync('public/offline.html','utf8');
+const offlineApp=offline+fs.readFileSync('public/offline/main.mjs','utf8');
 const pages=['index.html','offline.html','online.html','convert.html','aboutus.html','gbt27930.html','j1939.html'];
 
 assert.match(home,/<title>首页 · CANAnalysis<\/title>/);
@@ -81,7 +82,7 @@ assert.doesNotMatch(versionSource,/timeStr|getHours|getMinutes|getSeconds/,'publ
 assert.doesNotMatch(versionSource,/check-runs|latestSuccessfulDeployment|completed_at/,'publication time must no longer depend on deployment completion');
 assert.doesNotMatch(offline,/id="hcommit"|id="hmodtime"/,'offline header must no longer display version information');
 assert.match(offline,/<div id="sigBar" class="collapsed">/,'offline signal selection must start collapsed');
-assert.match(offline,/signalPanel\.classList\.remove\('collapsed','resized'\);\s*signalPanel\.classList\.add\('expanded'\);/,'a valid DBC load must automatically expand signal selection');
+assert.match(offlineApp,/signalPanel\.classList\.remove\('collapsed','resized'\);\s*signalPanel\.classList\.add\('expanded'\);/,'a valid DBC load must automatically expand signal selection');
 
 for(const page of pages){
   const source=fs.readFileSync('public/'+page,'utf8');

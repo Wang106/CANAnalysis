@@ -8,7 +8,7 @@ import {readText} from '../public/converters/text.mjs';
 
 const sampleDbc = readFileSync('public/sample.dbc', 'utf8');
 const sampleAsc = readFileSync('public/sample.asc', 'utf8');
-const offline = readFileSync('public/offline.html', 'utf8');
+const offline = readFileSync('public/offline.html', 'utf8') + readFileSync('public/offline/dbc.mjs', 'utf8') + readFileSync('public/offline/main.mjs', 'utf8');
 const converter = readFileSync('public/converters/dbc.mjs', 'utf8');
 const text = readFileSync('public/converters/text.mjs', 'utf8');
 
