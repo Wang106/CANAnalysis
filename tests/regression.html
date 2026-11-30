@@ -289,7 +289,34 @@ document.getElementById('app').addEventListener('load',async()=>{
     const parsed=await api.parseDBC(dbc);
     const sig=parsed.signals[0];
     assert(sig.factor===0,'factor=0 被错误替换');
-    assert(api.toPhysical(255,sig)===12.5,'零缩放因子未生成恒定物理值');
+    assert(api.toPhysical(Uint8Array.of(255),sig)===12.5,'零缩放因子未生成恒定物理值');
+  });
+
+  await record('离线解析按 SIG_VALTYPE_ 解码 IEEE 浮点',async()=>{
+    const dbc=[
+      'VERSION ""',
+      'BO_ 768 Float32: 8 ECU',
+      ' SG_ F32 : 0|32@1+ (1,0) [0|10] "" ECU',
+      'BO_ 769 Float64: 8 ECU',
+      ' SG_ F64 : 0|64@1+ (1,0) [0|10] "" ECU',
+      'SIG_VALTYPE_ 768 F32 : 1;',
+      'SIG_VALTYPE_ 769 F64 : 2;'
+    ].join('\n');
+    const asc=[
+      '0.000 1 300 Rx d 8 00 00 C0 3F 00 00 00 00',
+      '0.010 1 301 Rx d 8 00 00 00 00 00 00 F8 3F'
+    ].join('\n');
+    await api.loadDbcText('float.dbc',dbc,false);
+    await api.loadAscText('float.asc',asc,false);
+    const f32=api.dbc.signals.find(sig=>sig.name==='F32');
+    const f64=api.dbc.signals.find(sig=>sig.name==='F64');
+    assert(f32.floatType===1&&f64.floatType===2,'SIG_VALTYPE_ 没有进入离线 DBC');
+    assert(!f32.precisionUnsupported&&!f64.precisionUnsupported,'浮点信号被当成超 53 位整数');
+    const series32=api.buildSeries(f32);
+    const series64=api.buildSeries(f64);
+    assert(series32.length===1&&series32[0][1]===1.5,'float32 被当成整数缩放：'+series32.map(point=>point[1]).join(','));
+    assert(series64.length===1&&Math.abs(series64[0][1]-1.5)<1e-12,'float64 被当成整数缩放：'+series64.map(point=>point[1]).join(','));
+    assert(series32[0][1]!==0x3FC00000,'float32 仍是整数比特');
   });
 
   await record('超出实际帧 DLC 的信号不会被补零绘制',async()=>{

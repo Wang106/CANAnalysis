@@ -476,7 +476,7 @@
 "use strict";
 /* ============================================================
  * CAN 信号波形分析工具
- *  - DBC 解析 (BO_/SG_/VAL_)
+ *  - DBC 解析 (BO_/SG_/VAL_/SIG_VALTYPE_)
  *  - ASC 解析 (按ID分组, 紧凑存储)
  *  - 信号提取 (Intel/Motorola 位序, 符号, factor/offset, 枚举)
  *  - 多曲线纵向堆叠, 横轴滚轮同步, 纵轴独立
@@ -535,88 +535,25 @@ const resizeAllCharts=rafThrottle(()=>{
 
 /* ---------- DBC parser (async chunked, 可取消) ---------- */
 function parseDBC(text, isCancelled, onProgress){
-  const messages = {};
-  let cur = null;
-  let pos = 0;
-  const total = text.length;
-  return new Promise(resolve=>{
+  const accumulator=window.__canCodec.createDbcAccumulator();
+  let pos=0;
+  const total=text.length;
+  return new Promise((resolve,reject)=>{
     function step(){
       if(isCancelled && isCancelled()){ resolve({cancelled:true}); return; }
       const started=workNow();
-      do{
-        const nl=text.indexOf('\n',pos);
-        const end=nl<0?total:nl;
-        const line=text.slice(pos,end).replace(/\r$/,'').trim();
-        pos=nl<0?total+1:nl+1;
-        if(line.startsWith('BO_ ')){
-          const parsed=window.__canCodec.parseDbcMessageLine(line);
-          if(parsed){
-            cur = { id:parsed.encoded, realId:parsed.id, isExt:parsed.extended, key:parsed.id+'_'+(parsed.extended?'x':'s'),
-                    name:parsed.name, dlc:parsed.dlc, sender:parsed.sender, signals:[],
-                    signalByName:Object.create(null) };
-            messages[cur.key]=cur;
-          }
-        } else if(line.startsWith('SG_ ')){
-          const parsed=window.__canCodec.parseDbcSignalLine(line);
-          if(parsed && cur){
-            const sig = {
-              name:parsed.name, mux:parsed.mux,
-              isMultiplexer:parsed.isMultiplexer,
-              muxValue:parsed.muxValue,
-              startBit:parsed.startBit, length:parsed.length,
-              byteOrder:parsed.byteOrder, isSigned:parsed.isSigned,
-              factor:parsed.factor, offset:parsed.offset,
-              min:parsed.min, max:parsed.max,
-              unit:parsed.unit, receivers:parsed.receivers,
-              messageName:cur.name, messageId:cur.id, messageKey:cur.key,
-              valueTable:null
-            };
-            sig.precisionUnsupported=sig.length>53;
-            if(!isFinite(sig.factor)) sig.factor=1;
-            if(!isFinite(sig.offset)) sig.offset=0;
-            if(!isFinite(sig.min)) sig.min=-Infinity;
-            if(!isFinite(sig.max)) sig.max=Infinity;
-            cur.signals.push(sig);
-            if(cur.signalByName[sig.name]===undefined) cur.signalByName[sig.name]=sig;
-          }
-        } else if(line.startsWith('VAL_ ')){
-          const parsed=window.__canCodec.parseDbcValueLine(line);
-          if(parsed){
-            const isExt=(parsed.encoded&0x80000000)!==0;
-            const realId=parsed.encoded&0x1FFFFFFF;
-            const key=realId+'_'+(isExt?'x':'s');
-            const msg=messages[key];
-            const sig=msg&&msg.signalByName[parsed.name];
-            if(sig) sig.valueTable=parsed.table;
-          }
-        }
-      }while(pos<=total&&!shouldYield(started));
+      try{
+        do{
+          const nl=text.indexOf('\n',pos);
+          const end=nl<0?total:nl;
+          accumulator.addLine(text.slice(pos,end));
+          pos=nl<0?total+1:nl+1;
+        }while(pos<=total&&!shouldYield(started));
+      }catch(error){ reject(error); return; }
       if(onProgress) onProgress(Math.min(pos,total)/(total||1));
       if(pos<=total){ queueWork(step); return; }
-      finalize();
-    }
-    let messageList=null;
-    const signals=[];
-    let messageIndex=0, signalIndex=0;
-    function finalize(){
-      if(!messageList) messageList=Object.values(messages);
-      if(isCancelled && isCancelled()){ resolve({cancelled:true}); return; }
-      const started=workNow();
-      while(messageIndex<messageList.length&&!shouldYield(started)){
-        const msg=messageList[messageIndex];
-        if(signalIndex===0) msg.multiplexer=null;
-        while(signalIndex<msg.signals.length&&!shouldYield(started)){
-          const sig=msg.signals[signalIndex++];
-          if(sig.isMultiplexer&&!msg.multiplexer) msg.multiplexer=sig;
-          signals.push(sig);
-        }
-        if(signalIndex>=msg.signals.length){
-          delete msg.signalByName;
-          messageIndex++; signalIndex=0;
-        }
-      }
-      if(messageIndex<messageList.length){ queueWork(finalize); return; }
-      resolve({messages, signals});
+      try{ resolve(window.__canCodec.offlineDbcView(accumulator.finish())); }
+      catch(error){ reject(error); }
     }
     step();
   });
@@ -637,8 +574,8 @@ function codecBytes(data, base, dlc){
 function extractRawAt(data, base, dlc, sig){
   return window.__canCodec.unsignedRaw(codecBytes(data, base, dlc), sig);
 }
-function toPhysical(raw, sig){
-  return window.__canCodec.applyScale(raw, sig);
+function toPhysical(data, sig){
+  return window.__canCodec.decodePhysical(data, sig);
 }
 function signalFitsDlc(sig, dlc){
   return window.__canCodec.signalFitsDlc(sig, dlc);
@@ -815,8 +752,7 @@ function buildSeries(sig){
   const dlc=md.dlc;
   for(let i=0;i<n;i++){
     if(!signalIsActiveAt(sig,md.data,i*dlc,dlc)) continue;
-    const raw=extractRawAt(md.data, i*dlc, dlc, sig);
-    out.push([md.times[i], toPhysical(raw,sig)]);
+    out.push([md.times[i], toPhysical(codecBytes(md.data, i*dlc, dlc),sig)]);
   }
   return out;
 }
@@ -834,8 +770,7 @@ function buildSeriesChunked(sig, cb, check, onCancel){
     const started=workNow();
     do{
       if(!signalIsActiveAt(sig,md.data,i*dlc,dlc)) continue;
-      const raw=extractRawAt(md.data, i*dlc, dlc, sig);
-      out[outCount++]=[md.times[i], toPhysical(raw,sig)];
+      out[outCount++]=[md.times[i], toPhysical(codecBytes(md.data, i*dlc, dlc),sig)];
     }while(++i<n&&!shouldYield(started));
     if(i<n){ queueWork(step); }
     else{ out.length=outCount; cb(out); }

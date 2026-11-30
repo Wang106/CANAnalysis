@@ -39,6 +39,8 @@ export function createPlan({node = process.execPath, python = pythonCommand()} =
       [node, ['tests/convert.test.mjs']],
       [node, ['tests/csv.test.mjs']],
       [node, ['tests/shared-codec.test.mjs']],
+      [node, ['tests/offline-dbc-float.test.mjs']],
+      [node, ['tests/site-i18n-27930.test.mjs']],
       [node, ['--test', 'tests/gbt27930-2015.test.mjs']],
       [node, ['--test', 'tests/gbt27930-2015-fields.test.mjs']],
       [node, ['--test', 'tests/gbt27930-replay.test.mjs']],

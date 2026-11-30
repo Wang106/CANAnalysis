@@ -13,10 +13,15 @@ const converter = readFileSync('public/converters/dbc.mjs', 'utf8');
 const text = readFileSync('public/converters/text.mjs', 'utf8');
 
 assert.match(offline, /src="\/can\/page-codec\.mjs"/, 'offline page must load the shared codec');
+assert.match(converter, /from '\.\.\/can\/dbc-parse\.mjs'/);
 assert.match(converter, /from '\.\.\/can\/codec\.mjs'/);
-assert.match(converter, /parseDbcSignalLine/);
+assert.match(readFileSync('public/can/dbc-parse.mjs', 'utf8'), /parseDbcSignalLine/);
+assert.match(readFileSync('public/can/dbc-parse.mjs', 'utf8'), /parseDbcFloatTypeLine/);
 assert.match(text, /parseClassicAscDataLine/);
 assert.doesNotMatch(offline, /function extractRawAt\(data, base, dlc, sig\)\{\s*const \{startBit/, 'offline bit walk must live in the shared codec');
+assert.match(offline, /decodePhysical/, 'offline physical values must use the shared float-aware decoder');
+assert.match(offline, /offlineDbcView/, 'offline DBC parsing must use the shared document parser');
+assert.doesNotMatch(offline, /function toPhysical\(data, sig\)\{\s*return window\.__canCodec\.applyScale/, 'offline charts must not scale float bits as integers');
 
 const parsed = parseDBC(sampleDbc);
 const byName = new Map(parsed.signals.map(signal => [signal.name, signal]));

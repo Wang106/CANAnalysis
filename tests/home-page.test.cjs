@@ -47,6 +47,13 @@ for(const [route,title] of [['/offline','离线分析'],['/convert','格式转�
 }
 assert.match(home,/<a class="page-card" href="\/gbt27930">\s*<span class="card-state">2015离线<\/span>\s*<h2>27930解析<\/h2>/,'27930 home entry must say 2015 offline rather than generally available');
 assert.match(home,/<a class="page-card" href="\/j1939">\s*<span class="card-state">基础离线<\/span>\s*<h2>J1939分析<\/h2>/,'J1939 home entry must say basic offline rather than generally available');
+const j1939Card=home.match(/<a class="page-card" href="\/j1939">[\s\S]*?<\/a>/)[0];
+assert.match(j1939Card,/>PGN</,'J1939 card must show PGN');
+assert.match(j1939Card,/>TP</,'J1939 card must show transport protocol');
+assert.doesNotMatch(j1939Card,/SPN/,'J1939 card must not imply SPN names');
+const i18n=fs.readFileSync('public/site-i18n.js','utf8');
+assert.doesNotMatch(i18n,/PGN、SPN/,'home copy must not advertise SPN decoding');
+assert.match(i18n,/没有 J1939DA/,'home copy must stay consistent with the missing J1939DA');
 for(const title of ['在线连接','友情链接']){
   const pattern=new RegExp(`<article[^>]+(?:pending|disabled)[^>]*[\\s\\S]*?${title}`);
   assert.match(home,pattern,`${title} must be a disabled gray home card`);
