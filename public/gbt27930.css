@@ -6,7 +6,74 @@
 input[type=file]{color:var(--txt2)}
 .summary{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.summary span{padding:6px 10px;border:1px solid var(--line);border-radius:999px;color:var(--txt2);font-size:12px}
 table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--txt2);font-weight:500}code{font-family:ui-monospace,monospace;font-size:11px}
-.unknown{color:#ffc781}.incomplete{color:#ff9898}.decoded{color:var(--green)}
+tr.unknown,tr[data-status="unknown"]{color:#ffc781}
+tr.incomplete,tr[data-status="incomplete"],tr.failed,tr[data-status="failed"]{color:#ff9898}
+tr.decoded,tr[data-status="decoded"]{color:var(--green)}
+tr.transferring,tr[data-status="transferring"]{color:#8ecbff}
+tr.noted,tr[data-status="noted"],tr.ignored,tr[data-status="ignored"],tr.identified,tr[data-status="identified"]{color:var(--txt2)}
+.stage-strip{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin:0 0 16px;padding:14px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,rgba(74,158,255,.08),transparent),var(--panel2)}
+.stage-boxes{display:flex;align-items:center;gap:8px;min-width:0}
+.stage-boxes span{display:grid;place-items:center;border:1px solid var(--line);color:var(--txt2);font-weight:700;background:transparent}
+.stage-boxes span[data-stage="握手"],.stage-boxes span[data-stage="辨识"],.stage-boxes span[data-stage="结束"]{width:64px;height:64px;border-radius:50%;writing-mode:vertical-rl;letter-spacing:2px}
+.stage-boxes span[data-stage="参数配置"]{width:42px;height:92px;border-radius:999px;writing-mode:vertical-rl;letter-spacing:2px}
+.stage-boxes span[data-stage="充电"]{width:84px;height:46px;border-radius:999px}
+.stage-boxes i{position:relative;width:12px;height:1px;background:currentColor;color:var(--txt2);opacity:.7;flex:none}
+.stage-boxes i::after{content:"";position:absolute;right:-1px;top:-3px;width:6px;height:6px;border-top:1px solid currentColor;border-right:1px solid currentColor;transform:rotate(45deg)}
+.stage-boxes span.is-done{color:var(--accent);border-color:var(--accent)}
+.stage-boxes span.is-current{color:#041018;background:var(--green);border-color:var(--green)}
+.stage-aside{min-width:min(280px,100%)}
+.stage-aside p{margin:0 0 4px}
+#stageState{font-size:16px;font-weight:700}
+.stage-strip[data-residue="1"] #stageState{color:#ffc781}
+.stop-lamp{white-space:pre-line;color:var(--txt2)}
+.stop-lamp.is-on{color:#ffc781;font-weight:700}
+.stop-lamp.is-error{color:#ff9898}
+fieldset.controls{border:0;margin:0;padding:0;min-inline-size:0}
+fieldset.controls:disabled{opacity:.55}
+.controls,.filters,.rates{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.controls{margin:8px 0 12px}
+.controls button,.controls select,.controls input[type="number"],.filters button{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit}
+.controls button[aria-pressed="true"],.filters button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.controls input[type="range"]{width:min(280px,42vw)}
+.controls label{display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--txt2);font-size:12px}
+#clock{font-family:ui-monospace,monospace;font-size:20px;margin:0 0 8px}
+.gap-hint{color:#ffc781;margin:0 0 8px}
+.panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.pane{min-width:0;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel2)}
+.pane h2{margin:0 0 8px;font-size:14px}
+.pane dl{display:grid;gap:6px;margin:0}
+.pane div{display:grid;grid-template-columns:108px minmax(0,1fr);gap:8px}
+.pane dt{color:var(--txt2)}
+.pane dd{margin:0;overflow-wrap:anywhere}
+.flash{animation:metric-flash .7s ease}
+@keyframes metric-flash{0%{background:#4a9eff;color:#041018}100%{background:transparent;color:inherit}}
+.frame-head,.frame-row{display:grid;grid-template-columns:108px 52px 92px 64px minmax(0,1fr);gap:8px;align-items:center}
+.frame-head{padding:0 8px 6px;color:var(--txt2);font-size:12px}
+.vscroll{position:relative;height:420px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.12)}
+.vscroll-spacer{width:100%}
+.vscroll-window{position:absolute;left:0;right:0;top:0}
+.frame-row{height:36px;padding:0 8px;border-bottom:1px solid var(--line);cursor:pointer}
+.frame-row span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.frame-row.is-current{background:rgba(74,158,255,.18);box-shadow:inset 3px 0 0 var(--accent)}
+.frame-row.status-decoded .frame-name,.frame-row.status-complete .frame-name{color:var(--green)}
+.frame-row.status-transferring .frame-name{color:#8ecbff}
+.frame-row.status-incomplete .frame-name,.frame-row.status-failed .frame-name{color:#ff9898}
+.frame-row.status-unknown .frame-name{color:#ffc781}
+.table-wrap{max-height:480px;overflow:auto}
+tr.is-seek{cursor:pointer}
+tr.is-seek:hover{background:rgba(74,158,255,.08)}
 footer{display:flex;justify-content:space-between;gap:16px;border-top:1px solid var(--line);margin-top:28px;padding:24px 0 calc(28px + env(safe-area-inset-bottom));color:var(--txt2);font-size:11px}
-@media(max-width:700px){.shell{width:calc(100% - 24px)}table{display:block;overflow-x:auto}}
-@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important}}
+@media(max-width:700px){
+  .shell{width:calc(100% - 24px)}
+  table{display:block;overflow-x:auto}
+  .panes{grid-template-columns:1fr}
+  .stage-boxes{gap:4px}
+  .stage-boxes span[data-stage="握手"],.stage-boxes span[data-stage="辨识"],.stage-boxes span[data-stage="结束"]{width:46px;height:46px;font-size:12px}
+  .stage-boxes span[data-stage="参数配置"]{width:32px;height:72px;font-size:12px}
+  .stage-boxes span[data-stage="充电"]{width:64px;height:36px}
+  .frame-head,.frame-row{grid-template-columns:84px 40px 76px 40px minmax(0,1fr);gap:4px}
+}
+@media(prefers-reduced-motion:reduce){
+  *{scroll-behavior:auto;transition:none!important}
+  .flash{animation:none;background:rgba(74,158,255,.35)}
+}

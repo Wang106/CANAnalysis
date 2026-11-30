@@ -58,6 +58,8 @@ export function readClassicAsc(text) {
       id: parsed.id,
       data: parsed.bytes,
       extended: parsed.extended,
+      direction: parsed.direction,
+      rx: parsed.rx,
       sourceLine: index + 1,
     });
   });
