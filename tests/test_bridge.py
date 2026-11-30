@@ -1,5 +1,7 @@
 import asyncio
+import contextlib
 import json
+import time
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -167,6 +169,66 @@ class OpenBusTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, '没有已确认的只听参数'):
                 open_bus({'model': 'zlg_usbcan_i', 'channel': 1, 'bitrate': 500000, 'listenOnly': True})
         fake_can.Bus.assert_not_called()
+
+
+class BoundedReceiveTests(unittest.IsolatedAsyncioTestCase):
+    def _message(self, index):
+        message = MagicMock()
+        message.timestamp = index / 1000
+        message.channel = 0
+        message.arbitration_id = 0x100 + index
+        message.is_extended_id = False
+        message.is_fd = False
+        message.dlc = 1
+        message.data = bytes([index & 255])
+        return message
+
+    async def test_a_full_queue_reports_dropped_frames(self):
+        pending = [self._message(index) for index in range(30)]
+
+        class Bus:
+            def recv(self, _timeout):
+                if pending:
+                    return pending.pop(0)
+                time.sleep(0.05)
+                return None
+
+        class Gate(FakeSocket):
+            def __init__(self):
+                super().__init__()
+                self.gate = asyncio.Event()
+                self.started = asyncio.Event()
+
+            async def send(self, payload):
+                self.started.set()
+                await self.gate.wait()
+                await super().send(payload)
+
+        socket = Gate()
+        session = BridgeSession(socket)
+        session.bus = Bus()
+        session.queue_limit = 2
+        task = asyncio.create_task(session.receive_loop())
+        await asyncio.wait_for(socket.started.wait(), 2)
+        for _ in range(50):
+            if not pending:
+                break
+            await asyncio.sleep(0.02)
+        self.assertFalse(pending)
+        socket.gate.set()
+        dropped = 0
+        for _ in range(50):
+            await asyncio.sleep(0.02)
+            stats = [item['dropped'] for item in socket.messages if item.get('type') == 'stats']
+            if stats:
+                dropped = stats[-1]
+                break
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        frames = [item for item in socket.messages if item.get('type') == 'frame']
+        self.assertGreater(dropped, 0)
+        self.assertLess(len(frames), 30)
 
 
 if __name__ == '__main__':

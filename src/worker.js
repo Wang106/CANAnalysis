@@ -11,7 +11,7 @@ async function route(request, env) {
   if (path === '/api/health') {
     const required = ['ADMIN_EMAIL', 'LOG_HASH_SALT', 'TURNSTILE_SECRET', 'TURNSTILE_SITE_KEY', 'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'RESEND_API_KEY', 'MAIL_FROM'];
     const missingConfiguration = required.filter(key => !env[key]);
-    return json({ok: true, communityEnabled: env.COMMUNITY_ENABLED === 'true', communityReady: missingConfiguration.length === 0, missingConfiguration});
+    return json({ok: true, communityEnabled: env.COMMUNITY_ENABLED === 'true', communityReady: missingConfiguration.length === 0});
   }
   if (path === '/api/config') return json({communityEnabled: env.COMMUNITY_ENABLED === 'true', turnstileSiteKey: env.TURNSTILE_SITE_KEY || ''});
   if (!path.startsWith('/api/')) return env.ASSETS.fetch(request);

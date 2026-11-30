@@ -23,6 +23,8 @@ test('synthetic 2015 session decodes cross-checked messages and keeps raw frames
   const parsed = framesFromClassicAsc(fixture);
   const result = analyze27930(parsed.frames);
   assert.equal(result.edition, 'GB/T 27930-2015');
+  assert.equal(analyze27930(parsed.frames, {edition: '2015'}).edition, 'GB/T 27930-2015');
+  assert.throws(() => analyze27930([], {edition: '2023'}), /尚未实现/);
   assert.equal(result.coverage.certification, false);
   const byCode = new Map(result.events.filter(event => event.status === 'decoded').map(event => [event.code, event]));
   assert.match(field(byCode.get('CHM'), '协议版本').value, /01 01 00/);

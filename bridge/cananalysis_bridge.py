@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 
 HOST = "127.0.0.1"
 PORT = 8765
+FRAME_QUEUE_LIMIT = 256
 ALLOWED_ORIGINS = frozenset({"https://can.whf969.com"})
 BITRATES = frozenset({10_000, 20_000, 33_333, 50_000, 83_333, 100_000, 125_000, 250_000, 500_000, 800_000, 1_000_000})
 DATA_BITRATES = frozenset({500_000, 1_000_000, 2_000_000, 4_000_000, 5_000_000, 8_000_000})
@@ -176,6 +177,7 @@ class BridgeSession:
         self.bus: Any | None = None
         self.receive_task: asyncio.Task[None] | None = None
         self.started_at = 0.0
+        self.queue_limit = FRAME_QUEUE_LIMIT
 
     async def send(self, payload: dict[str, Any]) -> None:
         await self.websocket.send(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
@@ -214,27 +216,51 @@ class BridgeSession:
         if notify:
             await self.send({"type": "disconnected"})
 
+    def _frame_payload(self, message: Any) -> dict[str, Any]:
+        timestamp = float(getattr(message, "timestamp", 0.0) or 0.0)
+        channel = getattr(message, "channel", 0)
+        return {
+            "timestamp": timestamp,
+            "channel": (channel or 0) + 1 if isinstance(channel, int) else channel,
+            "id": int(message.arbitration_id),
+            "extended": bool(message.is_extended_id),
+            "fd": bool(message.is_fd),
+            "dlc": int(message.dlc),
+            "data": list(message.data),
+            "direction": "Rx",
+        }
+
     async def receive_loop(self) -> None:
         assert self.bus is not None
-        while True:
-            message = await asyncio.to_thread(self.bus.recv, 0.1)
-            if message is None:
-                await asyncio.sleep(0)
-                continue
-            timestamp = float(getattr(message, "timestamp", 0.0) or 0.0)
-            await self.send({
-                "type": "frame",
-                "frame": {
-                    "timestamp": timestamp,
-                    "channel": (getattr(message, "channel", 0) or 0) + 1 if isinstance(getattr(message, "channel", 0), int) else getattr(message, "channel", ""),
-                    "id": int(message.arbitration_id),
-                    "extended": bool(message.is_extended_id),
-                    "fd": bool(message.is_fd),
-                    "dlc": int(message.dlc),
-                    "data": list(message.data),
-                    "direction": "Rx",
-                },
-            })
+        bus = self.bus
+        queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=max(1, int(self.queue_limit)))
+        dropped = 0
+
+        async def pump() -> None:
+            nonlocal dropped
+            while True:
+                message = await asyncio.to_thread(bus.recv, 0.1)
+                if message is None:
+                    await asyncio.sleep(0)
+                    continue
+                try:
+                    queue.put_nowait(self._frame_payload(message))
+                except asyncio.QueueFull:
+                    dropped += 1
+
+        pump_task = asyncio.create_task(pump())
+        reported = 0
+        try:
+            while True:
+                frame = await queue.get()
+                await self.send({"type": "frame", "frame": frame})
+                if dropped != reported:
+                    reported = dropped
+                    await self.send({"type": "stats", "dropped": dropped})
+        finally:
+            pump_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await pump_task
 
 
 def _origin(websocket: Any) -> str | None:

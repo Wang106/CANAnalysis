@@ -62,14 +62,13 @@ function stopSummary(fields) {
   }
 }
 
-export function decodeFields(message, data, memory = new Map()) {
-  const code = message.code;
-  if (code === 'CHM') {
+const FIELD_DECODERS = {
+  CHM(data, memory, code) {
     const bytes = data.slice(0, 3).map(byte => byte.toString(16).padStart(2, '0')).join(' ');
     const example = data[0] === 0x01 && data[1] === 0x01 && data[2] === 0x00;
     return [{name: '协议版本', value: example ? `${bytes}（字节与 V1.1 示例相同，主次分配未确定）` : `${bytes}（版本号字节分配未确定）`, raw: [...data.slice(0, 3)]}];
-  }
-  if (code === 'BST') {
+  },
+  BST(data, memory, code) {
     const word = data[1] | (data[2] << 8);
     const fields = [
       ...pairs(memory, code, data[0], [[1, '达到SOC目标'], [3, '达到总电压设定'], [5, '达到单体电压设定'], [7, '充电机主动中止']]),
@@ -79,8 +78,8 @@ export function decodeFields(message, data, memory = new Map()) {
     if (!fillOk(data[3], 5, 8)) fields.push({name: '填充位', value: '不是全 1'});
     stopSummary(fields);
     return fields;
-  }
-  if (code === 'CST') {
+  },
+  CST(data, memory, code) {
     const word = data[1] | (data[2] << 8);
     const fields = [
       ...pairs(memory, code, data[0], [[1, '达到充电机设定条件'], [3, '人工中止'], [5, '故障中止'], [7, 'BMS主动中止']]),
@@ -90,8 +89,8 @@ export function decodeFields(message, data, memory = new Map()) {
     if (!fillOk(word, 13, 16) || !fillOk(data[3], 5, 8)) fields.push({name: '填充位', value: '不是全 1'});
     stopSummary(fields);
     return fields;
-  }
-  if (code === 'BEM') {
+  },
+  BEM(data, memory, code) {
     const fields = [
       ...pairs(memory, code, data[0], [[1, '接收CRM(00)超时'], [3, '接收CRM(AA)超时']]),
       ...pairs(memory, code, data[1], [[1, '接收CTS和CML超时'], [3, '接收CRO超时']]),
@@ -102,8 +101,8 @@ export function decodeFields(message, data, memory = new Map()) {
       fields.push({name: '其他或填充位', value: '未定义，且不是全 1'});
     }
     return fields;
-  }
-  if (code === 'CEM') {
+  },
+  CEM(data, memory, code) {
     const fields = [
       ...pairs(memory, code, data[0], [[1, '接收BRM超时']]),
       ...pairs(memory, code, data[1], [[1, '接收BCP超时'], [3, '接收BRO超时']]),
@@ -114,8 +113,8 @@ export function decodeFields(message, data, memory = new Map()) {
       fields.push({name: '其他或填充位', value: '未定义，且不是全 1'});
     }
     return fields;
-  }
-  if (code === 'BSM') {
+  },
+  BSM(data, memory, code) {
     const voltage = {0: '正常', 1: '过高', 2: '过低', 3: '填充', abnormal: value => value === 1 || value === 2};
     const soc = {0: '正常', 1: '过高', 2: '过低', 3: '填充', abnormal: value => value === 1 || value === 2};
     const fault = {0: '正常', 1: '异常', 2: '不可信', 3: '填充', abnormal: value => value === 1};
@@ -131,8 +130,8 @@ export function decodeFields(message, data, memory = new Map()) {
     ];
     if (!fillOk(data[6], 7, 8)) fields.push({name: '填充位', value: '不是全 1'});
     return fields;
-  }
-  if (code === 'CCS') {
+  },
+  CCS(data, memory, code) {
     const allow = {0: '暂停', 1: '允许', 2: '不可信', 3: '填充'};
     return [
       {name: '电压输出值', value: scaled(data, 0, 2, 0.1, 0), unit: 'V'},
@@ -140,8 +139,8 @@ export function decodeFields(message, data, memory = new Map()) {
       {name: '累计充电时间', value: u16(data, 4), unit: 'min'},
       statusField(memory, `${code}:充电允许`, pair(data[6], 1), '充电允许', allow),
     ];
-  }
-  if (code === 'CTS') {
+  },
+  CTS(data, memory, code) {
     const second = bcd(data[0]);
     const minute = bcd(data[1]);
     const hour = bcd(data[2]);
@@ -154,8 +153,8 @@ export function decodeFields(message, data, memory = new Map()) {
       ? `${century}${String(yearLow).padStart(2, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')}`
       : 'BCD 无效';
     return [{name: '时间同步', value, ...(known ? {note: '年的字节顺序按 B6 为后两位、B7 为世纪；标准未写先后'} : {})}];
-  }
-  if (code === 'BRM') {
+  },
+  BRM(data, memory, code) {
     const version = data.slice(0, 3);
     const versionText = version.map(byte => byte.toString(16).padStart(2, '0')).join(' ');
     const example = version[0] === 0x01 && version[1] === 0x01 && version[2] === 0x00;
@@ -183,8 +182,12 @@ export function decodeFields(message, data, memory = new Map()) {
       fields.push({name: 'BMS软件版本', value: `流水号${data[41]} ${year}-${data[43]}-${data[42]}${reservedText}`});
     }
     return fields;
-  }
-  return null;
+  },
+};
+
+export function decodeFields(message, data, memory = new Map()) {
+  const decode = FIELD_DECODERS[message.code];
+  return decode ? decode(data, memory, message.code) : null;
 }
 
 function u16(data, offset) {

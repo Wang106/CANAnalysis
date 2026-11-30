@@ -1,6 +1,6 @@
 # 发布规范
 
-当前版本是 **1.2.0**。这是项目采用语义化版本后的第一条版本，承接已经公开的站点，不是从零开始的产品。版本号按 `MAJOR.MINOR.PATCH` 递增：
+当前版本是 **1.3.0**。1.2.0 是项目采用语义化版本后的第一条版本。1.3.0 加上 27930 回放、无 J1939DA 的 J1939 分析，以及分析页直接打开 ASC/BLF。版本号按 `MAJOR.MINOR.PATCH` 递增：
 
 - MAJOR：公开行为不兼容。
 - MINOR：向后兼容的功能。
@@ -75,7 +75,7 @@ GitHub Actions 使用同样的三层，权限只有 `contents: read`。工作流
 
 Cloudflare 会把重复的响应头用逗号接在一起，所以 `/online`、`/online/` 和 `/online.html` 先卸掉通用 CSP，再写上含本机桥接的 CSP。其他页面不包含这些地址。策略没有 `upgrade-insecure-requests`，避免把本机 `ws://` 改写成桥接服务没有提供的 `wss://`。
 
-现有页面含有内联脚本和 `style` 属性，离线页也会在本地 ECharts 缺失时回退到 jsDelivr，关于页会加载 Turnstile。因此 CSP 保留 `'unsafe-inline'`，并允许 `https://cdn.jsdelivr.net` 与 `https://challenges.cloudflare.com`。把内联脚本从 `public/offline.html` 中拆出去属于后续整理，不在这个版本里做。
+离线页脚本已经拆到 `public/offline/`。脚本策略不再使用 `'unsafe-inline'` 或 jsDelivr；剩下的几段内联启动脚本按内容做 SHA-256。样式仍允许 `'unsafe-inline'`，因为页面还有内联样式。Turnstile 主机名仍留在策略里，但社区关闭时关于页不加载它。
 
 Worker 自己生成的 `/api/*` 响应不吃 `_headers`。它们继续使用 `src/lib/http.js` 里的 `connect-src 'self'`。
 
