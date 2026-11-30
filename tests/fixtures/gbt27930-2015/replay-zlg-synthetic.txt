@@ -1,0 +1,4 @@
+// synthetic ZLG text, not an equipment export and not a real log
+序号	传输方向	接收时间标识	帧ID	帧格式	帧类型	数据长度	数据
+0	接收	0x00000000	0x1826f456	数据帧	扩展帧	0x03	01 01 00
+1	发送	0x00000BB8	0x181056f4	数据帧	扩展帧	0x05	A0 0F 88 13 01

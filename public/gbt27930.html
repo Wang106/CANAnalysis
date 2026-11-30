@@ -7,11 +7,11 @@
   <meta name="description" content="在浏览器本地读取经典 ASC，按已核对的 GB/T 27930-2015 报文做离线识别。不是一致性认证，也不连接车辆。">
   <title>27930解析 · CANAnalysis</title>
   <link rel="icon" href="/icon.png" type="image/png">
-  <link rel="stylesheet" href="/gbt27930.css?v=gbt27930-2015-offline">
+  <link rel="stylesheet" href="/gbt27930.css?v=gbt27930-replay-1">
   <link rel="stylesheet" href="/site-nav.css?v=mobile-nav-switcher-separated-20260926">
   <script src="/site-i18n.js?v=mobile-nav-switcher-separated-20260926" defer></script>
   <script src="/site-nav.js?v=fixed-nav-20260923" defer></script>
-  <script src="/gbt27930.js?v=gbt27930-2015-offline" type="module"></script>
+  <script src="/gbt27930.js?v=gbt27930-replay-1" type="module"></script>
 </head>
 <body>
   <nav id="topNav" class="nav-open nav-fixed" aria-label="本站栏目">
@@ -39,26 +39,115 @@
     <section class="intro">
       <div class="eyebrow">GB/T 27930—2015 · OFFLINE</div>
       <h1>27930解析 <span>2015 离线</span></h1>
-      <p id="coverage">GB/T 27930—2015 离线分析读取本地经典 ASC 或 ZLG CANTest 文本。多包使用日志里已经出现的 BAM 或 RTS/CTS/EOM 重组，本页不发送。这不是实物验收，也不是协议一致性认证。合成样例不等于真实设备兼容。</p>
+      <p id="coverage">GB/T 27930—2015 离线分析读取本地经典 ASC 或 ZLG CANTest 文本。多包使用日志里已经出现的 BAM 或 RTS/CTS/EOM 重组，本页不发送。导入后按时间线回放，播放不再重新解析。这不是实物验收，也不是协议一致性认证。合成样例不等于真实设备兼容。</p>
     </section>
     <p class="limit" id="limits">位域按 GB/T 27930—2015 报文格式解码。RTS/CTS 只重组日志中的数据帧。BMV、BMT、BSP 不作为解码成功。超出规定长度且用 FF 补齐时标明不符合长度要求。电流、超时和 BSM 异常只作提示，不是故障结论。GB/T 27930-2011 和 GB/T 27930-2023 不在本次范围。未知报文不会被当成故障。</p>
-    <section class="panel">
-      <label for="logFile">选择经典 ASC 日志</label>
+    <section class="panel" id="replay" data-ready="0" data-frames="0" data-rate="1">
+      <div id="stageStrip" class="stage-strip" data-stage="" data-residue="0" data-session="">
+        <div id="stageBoxes" class="stage-boxes" aria-label="握手、辨识、参数配置、充电、结束阶段">
+          <span data-stage="握手">握手</span><i></i>
+          <span data-stage="辨识">辨识</span><i></i>
+          <span data-stage="参数配置">参数配置</span><i></i>
+          <span data-stage="充电">充电</span><i></i>
+          <span data-stage="结束">结束</span>
+        </div>
+        <div class="stage-aside">
+          <p id="sessionLabel">未进入主会话</p>
+          <p id="stageState">未开始</p>
+          <p id="stopLamp" class="stop-lamp">中止 / 错误：无</p>
+        </div>
+      </div>
+      <label for="logFile">选择经典 ASC 或 ZLG 文本</label>
       <input id="logFile" type="file" accept=".asc,.txt,text/plain">
-      <p id="fileNote">文件留在浏览器里，不会上传。ZLG 时间默认按 0.1 ms/计数推测。</p>
+      <p id="fileNote">文件留在浏览器里，不会上传。</p>
+      <p id="timeNote">ZLG 时间默认按 0.1 ms/计数推测。播放时钟用日志时间，不用 CTS 下发的日历时间。</p>
       <p id="emptyNote" class="limit" hidden></p>
+      <fieldset id="replayControls" class="controls" disabled>
+        <button type="button" id="play">开始</button>
+        <button type="button" id="pause">暂停</button>
+        <button type="button" id="resume">继续</button>
+        <button type="button" id="reset" title="复位到当前播放范围的第一帧">复位到第一帧</button>
+        <label for="scrub">进度 <input id="scrub" type="range" min="0" max="0" value="0" step="1"></label>
+        <span id="progressText">0 / 0</span>
+        <button type="button" id="prevFrame">上一帧</button>
+        <button type="button" id="nextFrame">下一帧</button>
+        <button type="button" id="prevKey">上一个关键事件</button>
+        <button type="button" id="nextKey">下一个关键事件</button>
+        <label>会话
+          <select id="sessionLock">
+            <option value="all">全部按时间连续播放</option>
+          </select>
+        </label>
+        <div class="rates" id="rates">
+          <button type="button" data-rate="0.1" aria-pressed="false">0.1×</button>
+          <button type="button" data-rate="0.25" aria-pressed="false">0.25×</button>
+          <button type="button" data-rate="0.5" aria-pressed="false">0.5×</button>
+          <button type="button" data-rate="1" aria-pressed="true">1×</button>
+          <button type="button" data-rate="2" aria-pressed="false">2×</button>
+          <button type="button" data-rate="5" aria-pressed="false">5×</button>
+          <button type="button" data-rate="10" aria-pressed="false">10×</button>
+        </div>
+        <label>自定义倍率 <input id="customRate" type="number" min="0.01" max="1000" step="0.01" value="1" inputmode="decimal"></label>
+        <label><input id="skipGaps" type="checkbox" checked> 跳过长空白</label>
+        <label><input id="frameStep" type="checkbox"> 按帧步进</label>
+        <button type="button" id="timeMode" aria-pressed="false">相对第一帧</button>
+      </fieldset>
+      <p id="gapHint" class="gap-hint" hidden></p>
+      <p id="clock" data-mode="relative">00:00.000</p>
+      <div class="panes">
+        <section id="currentFrame" class="pane">
+          <h2>当前帧</h2>
+          <dl>
+            <div><dt>时间</dt><dd id="frameTime">—</dd></div>
+            <div><dt>方向</dt><dd id="frameDirection">—</dd></div>
+            <div><dt>CAN ID</dt><dd id="frameId">—</dd></div>
+            <div><dt>源地址</dt><dd id="frameSa">—</dd></div>
+            <div><dt>原始数据</dt><dd id="frameRaw">—</dd></div>
+            <div><dt>报文</dt><dd id="frameName">—</dd></div>
+            <div><dt>本帧字段</dt><dd id="frameFields">—</dd></div>
+            <div><dt>多包</dt><dd id="frameTransport">—</dd></div>
+          </dl>
+        </section>
+        <section id="snapshot" class="pane">
+          <h2>截至当前时刻</h2>
+          <dl>
+            <div><dt>会话</dt><dd id="snapSession">—</dd></div>
+            <div><dt>阶段</dt><dd id="snapStage" data-metric="stage">—</dd></div>
+            <div><dt>需求电压</dt><dd data-metric="demandVoltage">—</dd></div>
+            <div><dt>需求电流</dt><dd data-metric="demandCurrent">—</dd></div>
+            <div><dt>BCS 电压</dt><dd data-metric="bcsVoltage">—</dd></div>
+            <div><dt>BCS 电流</dt><dd data-metric="bcsCurrent">—</dd></div>
+            <div><dt>CCS 电压</dt><dd data-metric="ccsVoltage">—</dd></div>
+            <div><dt>CCS 电流</dt><dd data-metric="ccsCurrent">—</dd></div>
+            <div><dt>SOC</dt><dd data-metric="soc">—</dd></div>
+            <div><dt>最高单体电压</dt><dd data-metric="maxCellVoltage">—</dd></div>
+            <div><dt>最高温度</dt><dd data-metric="maxTemperature">—</dd></div>
+            <div><dt>BSM 告警</dt><dd data-metric="bsmAlarms">—</dd></div>
+            <div><dt>BRO</dt><dd data-metric="bro">—</dd></div>
+            <div><dt>CRO</dt><dd data-metric="cro">—</dd></div>
+            <div><dt>中止 / 错误</dt><dd id="snapStops" data-metric="stops">—</dd></div>
+          </dl>
+        </section>
+      </div>
+      <div class="filters" id="filters">
+        <button type="button" data-filter="main" aria-pressed="true">仅 27930 主节点</button>
+        <button type="button" data-filter="all" aria-pressed="false">含非主节点</button>
+        <button type="button" data-filter="key" aria-pressed="false">仅关键事件</button>
+      </div>
+      <div class="frame-head" aria-hidden="true"><span>时间</span><span>方向</span><span>CAN ID</span><span>源地址</span><span>报文</span></div>
+      <div id="frameList" class="vscroll" role="table" aria-label="按时间排序的报文"></div>
       <div class="summary" id="summary" hidden></div>
-      <div class="table-wrap"><table id="sessions" hidden>
+      <div class="table-wrap" id="sessionScroll"><table id="sessions" hidden>
         <caption>按间隔和重新握手切开的会话</caption>
         <thead><tr><th>会话</th><th>阶段</th><th>中止或错误</th><th>残留</th></tr></thead>
         <tbody></tbody>
       </table></div>
-      <div class="table-wrap"><table id="events" hidden>
+      <div class="table-wrap" id="eventScroll"><table id="events" hidden>
         <caption>按时间排序的事件</caption>
         <thead><tr><th>时间</th><th>阶段</th><th>报文</th><th>状态</th><th>字段</th><th>原始帧</th></tr></thead>
         <tbody></tbody>
       </table></div>
-      <div class="table-wrap"><table id="anomalies" hidden>
+      <div class="table-wrap" id="anomalyScroll"><table id="anomalies" hidden>
         <caption>观察项</caption>
         <thead><tr><th>时间</th><th>代码</th><th>说明</th></tr></thead>
         <tbody></tbody>
