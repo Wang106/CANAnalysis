@@ -372,8 +372,9 @@
       <div class="file-row">
         <div class="finput" id="ascInfo">未加载</div>
         <select id="ascSource" class="source-select hidden" aria-label="ASC 数据源"></select>
-        <button id="btnAsc" class="primary" aria-label="加载 ASC 文件"><span class="desktop-file-label">加载ASC文件</span><span class="mobile-file-label" aria-hidden="true">ASC</span></button>
+        <button id="btnAsc" class="primary" aria-label="加载 ASC 或 BLF 文件"><span class="desktop-file-label">加载ASC/BLF</span><span class="mobile-file-label" aria-hidden="true">ASC</span></button>
       </div>
+      <p id="fdNote" class="limit" hidden></p>
     </div>
   </div>
 
@@ -434,7 +435,7 @@
         <div id="chartArea">
           <div id="emptyGuide" class="empty-guide">
             <b>三步开始分析</b>
-            <span class="steps">① 加载 DBC 文件 → ② 加载 ASC 日志 → ③ 选择信号并生成曲线</span>
+            <span class="steps">① 加载 DBC 文件 → ② 加载 ASC 或 BLF 日志 → ③ 选择信号并生成曲线</span>
           </div>
         </div>
       </div>
@@ -472,6 +473,7 @@
 <script src="/echarts.min.js"></script>
 <script>if(typeof echarts==='undefined'){document.write('<'+'script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"><'+'/script>');}</script>
 <script type="module" src="/can/page-codec.mjs"></script>
+<script type="module" src="/can/page-log.mjs"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -593,7 +595,7 @@ const ASC_BUFFER_FRAMES = 8192;
 function createASCCollector(){
   const sources = {};
   const sourceOrder = [];
-  let totalMessages=0, rejectedFrames=0;
+  let totalMessages=0, rejectedFrames=0, fdFrames=0;
   function flushEntry(entry){
     if(!entry.times.length) return;
     entry.timeBlocks.push(Float64Array.from(entry.times));
@@ -601,18 +603,14 @@ function createASCCollector(){
     entry.times.length=0;
     entry.data.length=0;
   }
-  function addLine(line){
-    if(!line) return;
-    const parsed=window.__canCodec.parseClassicAscDataLine(line);
-    if(!parsed) return;
-    if(parsed.kind!=='data'){ rejectedFrames++; return; }
-    const t=parsed.time;
-    const channel=parsed.channel;
-    const realId=parsed.id;
-    const isExt=parsed.extended;
-    const direction=parsed.direction;
-    const dlc=parsed.dlc;
-    const bytes=parsed.bytes;
+  function addFrame(frame){
+    const t=frame.time;
+    const channel=String(frame.channel);
+    const realId=frame.id;
+    const isExt=!!frame.extended;
+    const direction=frame.direction;
+    const dlc=frame.dlc;
+    const bytes=frame.bytes;
     const sourceKey=channel+'_'+direction;
     let source=sources[sourceKey];
     if(!source){
@@ -638,8 +636,22 @@ function createASCCollector(){
     source.totalMessages++;
     totalMessages++;
   }
-  return {sources,sourceOrder,addLine,flushEntry,
-          get totalMessages(){return totalMessages;},get rejectedFrames(){return rejectedFrames;}};
+  function addLine(line){
+    if(!line || !String(line).trim()) return;
+    const fd=window.__canCodec.parseAscCanFdLine(line);
+    if(fd){
+      fdFrames++;
+      if(fd.kind!=='fd'){ rejectedFrames++; return; }
+      addFrame(fd);
+      return;
+    }
+    const parsed=window.__canCodec.parseClassicAscDataLine(line);
+    if(!parsed) return;
+    if(parsed.kind!=='data'){ rejectedFrames++; return; }
+    addFrame(parsed);
+  }
+  return {sources,sourceOrder,addLine,addFrame,flushEntry,noteFd(){fdFrames++;},
+          get totalMessages(){return totalMessages;},get rejectedFrames(){return rejectedFrames;},get fdFrames(){return fdFrames;}};
 }
 function finalizeASC(collector, isCancelled){
   return new Promise(resolve=>{
@@ -674,7 +686,7 @@ function finalizeASC(collector, isCancelled){
       }
       if(sourceIndex<collector.sourceOrder.length){ queueWork(finalize); return; }
       resolve({sources:collector.sources,sourceOrder:collector.sourceOrder,
-               totalMessages:collector.totalMessages,rejectedFrames:collector.rejectedFrames});
+               totalMessages:collector.totalMessages,rejectedFrames:collector.rejectedFrames,fdFrames:collector.fdFrames});
     }
     finalize();
   });
@@ -1305,7 +1317,7 @@ function selectedSignals(){
 /* ---------- chart rendering ---------- */
 let analysisReady = false;   // 当前曲线是否已生成过分析结果
 function emptyGuideMarkup(){
-  return '<div id="emptyGuide" class="empty-guide"><b>三步开始分析</b><span class="steps">① 加载 DBC 文件 → ② 加载 ASC 日志 → ③ 选择信号并生成曲线</span></div>';
+  return '<div id="emptyGuide" class="empty-guide"><b>三步开始分析</b><span class="steps">① 加载 DBC 文件 → ② 加载 ASC 或 BLF 日志 → ③ 选择信号并生成曲线</span></div>';
 }
 function showEmptyGuide(){
   const area=$('chartArea');
@@ -2726,18 +2738,26 @@ function configureAscSources(parsed){
   source.value=first;
   activateAscSource(first,false);
 }
+function showFdNote(count){
+  const note=$('fdNote');
+  if(!note) return;
+  if(!count){ note.hidden=true; note.textContent=''; return; }
+  note.hidden=false;
+  note.textContent=`识别到 ${count} 帧 CAN FD，没有静默丢弃。也可先到格式转换页。`;
+}
 function applyParsedAsc(name, parsed){
-  if(parsed.totalMessages===0){
+  showFdNote(parsed&&parsed.fdFrames);
+  if(!parsed||parsed.totalMessages===0){
     $('ascInfo').textContent='未加载'; $('ascInfo').classList.remove('loaded');
-    clearAscState('ASC 文件无可识别数据帧');
-    toast('ASC 文件无可识别数据帧'); return false;
+    clearAscState('日志无可识别数据帧');
+    toast(parsed&&parsed.fdFrames?'CAN FD 已识别，但没有可绘制的数据帧':'日志无可识别数据帧'); return false;
   }
   ascFileData=parsed; ascFileName=name;
   $('ascInfo').textContent=name;
   $('ascInfo').classList.add('loaded');
   configureAscSources(parsed);
   const skipped=parsed.rejectedFrames?`，已跳过 ${parsed.rejectedFrames} 个非数据或无效帧`:'';
-  toast(`ASC 已加载：${parsed.totalMessages.toLocaleString()} 帧${skipped}`);
+  toast(`日志已加载：${parsed.totalMessages.toLocaleString()} 帧${skipped}`);
   return true;
 }
 async function loadAscText(name, txt, showBusy){
@@ -2762,11 +2782,47 @@ async function loadAscText(name, txt, showBusy){
   }
   finally{ stopLoadTxt(); if(showBusy) finishBusy(); }
 }
+async function parseBlfFile(file, onProgress, isCancelled){
+  const collector=createASCCollector();
+  let index=0;
+  for await(const frame of window.__canLog.readBLF(file,{progress:onProgress})){
+    if(isCancelled&&isCancelled()) return {cancelled:true};
+    index++;
+    if(frame.remote){ continue; }
+    if(frame.fd) collector.noteFd();
+    collector.addFrame({
+      time:frame.time, channel:frame.channel, direction:frame.rx?'Rx':'Tx',
+      id:frame.id, extended:frame.extended, dlc:frame.data.length, bytes:[...frame.data],
+    });
+    if(index%2000===0) await new Promise(resolve=>queueWork(resolve));
+  }
+  if(onProgress) onProgress(1);
+  return finalizeASC(collector, isCancelled);
+}
+async function isBlfFile(file){
+  const head=new Uint8Array(await readBlobBuffer(file.slice(0,4)));
+  return head.length===4&&head[0]===0x4c&&head[1]===0x4f&&head[2]===0x47&&head[3]===0x47;
+}
 async function loadAscFile(file, showBusy){
   hideLoading();
-  const token=showBusy?startBusy('读取并解析 ASC 文件…',()=>{ token.cancelled=true; },{immediate:true}):null;
+  const blf=await isBlfFile(file);
+  const token=showBusy?startBusy(blf?'读取并解析 BLF 文件…':'读取并解析 ASC 文件…',()=>{ token.cancelled=true; },{immediate:true}):null;
   try{
     if(showBusy) await nextPaint();
+    if(blf){
+      let lastPct=-1;
+      const parsed=await parseBlfFile(file, showBusy?p=>{
+        const pct=Math.round((p||0)*100);
+        if(pct!==lastPct){ lastPct=pct; $('busyText').textContent=`读取并解析 BLF 文件… ${pct}%`; }
+      }:null, showBusy?()=>token.cancelled:null);
+      if(showBusy && (token.cancelled || !parsed || parsed.cancelled)){
+        $('ascInfo').textContent=ascFileName||'未加载';
+        $('ascInfo').classList.toggle('loaded',!!ascFileData);
+        toast('已取消日志解析'); return;
+      }
+      applyParsedAsc(file.name, parsed);
+      return;
+    }
     let lastPct=-1;
     const parsed=await parseASCFile(file,p=>{
       if(!showBusy) return;

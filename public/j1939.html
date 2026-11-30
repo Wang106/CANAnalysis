@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0f1115">
-  <meta name="description" content="在浏览器本地读取经典 ASC，显示 SAE J1939-21 的 29 位标识符、PGN 和 BAM/RTS 原始帧。没有 J1939DA，也不连接车辆。">
+  <meta name="description" content="在浏览器本地读取经典 ASC 或 BLF，显示 SAE J1939-21 的 29 位标识符、PGN 和 BAM/RTS 原始帧。没有 J1939DA，也不连接车辆。">
   <title>J1939分析 · CANAnalysis</title>
   <link rel="icon" href="/icon.png" type="image/png">
   <link rel="stylesheet" href="/gbt27930.css?v=j1939-offline">
@@ -40,19 +40,20 @@
     <section class="intro">
       <div class="eyebrow">SAE J1939-21 · OFFLINE</div>
       <h1>J1939分析 <span>基础离线</span></h1>
-      <p id="coverage">经典 CAN 的 SAE J1939-21 离线分析只读取本地 ASC。它显示 29 位标识符里的优先级、保留位、数据页、PF、PS 和源地址，并按 PDU1/PDU2 归一 PGN。没有 J1939DA，未知 PGN 只显示编号和原始数据。这不是一致性认证。</p>
+      <p id="coverage">经典 CAN 的 SAE J1939-21 离线分析读取本地 ASC 或 BLF。它显示 29 位标识符里的优先级、保留位、数据页、PF、PS 和源地址，并按 PDU1/PDU2 归一 PGN。没有 J1939DA，未知 PGN 只显示编号和原始数据。这不是一致性认证。</p>
     </section>
     <p class="limit" id="limits">支持经典 TP.BAM 重组，以及日志中已经出现的 RTS 数据帧的被动重组；本页不发送 CTS 或任何帧。ISO 11783 ETP、J1939-22 CAN FD 和标准帧不作为解码成功。</p>
     <section class="panel">
-      <label for="logFile">选择经典 ASC 日志</label>
-      <input id="logFile" type="file" accept=".asc,.txt,text/plain">
+      <label for="logFile">选择经典 ASC 或 BLF</label>
+      <input id="logFile" type="file" accept=".asc,.blf,.txt,text/plain">
       <div class="filters">
         <label>PGN<input id="pgnFilter" inputmode="text" placeholder="十进制或十六进制"></label>
         <label>源地址<input id="saFilter" inputmode="text" placeholder="十进制或十六进制"></label>
       </div>
       <p id="fileNote">文件留在浏览器里，不会上传。</p>
+      <p id="formatNote" class="limit" hidden></p>
       <div class="summary" id="summary" hidden></div>
-      <div class="table-wrap"><table id="events" hidden>
+      <div class="table-wrap" id="eventScroll"><table id="events" hidden>
         <caption>按时间排序的帧和传输载荷</caption>
         <thead><tr><th>时间</th><th>PGN</th><th>格式</th><th>源地址</th><th>目的或组扩展</th><th>状态</th><th>原始帧</th></tr></thead>
         <tbody></tbody>

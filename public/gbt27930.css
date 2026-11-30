@@ -60,6 +60,8 @@ fieldset.controls:disabled{opacity:.55}
 .frame-row.status-incomplete .frame-name,.frame-row.status-failed .frame-name{color:#ff9898}
 .frame-row.status-unknown .frame-name{color:#ffc781}
 .table-wrap{max-height:480px;overflow:auto}
+#eventDetails{margin:0 0 16px}
+#eventDetails summary{cursor:pointer;color:var(--txt2)}
 tr.is-seek{cursor:pointer}
 tr.is-seek:hover{background:rgba(74,158,255,.08)}
 footer{display:flex;justify-content:space-between;gap:16px;border-top:1px solid var(--line);margin-top:28px;padding:24px 0 calc(28px + env(safe-area-inset-bottom));color:var(--txt2);font-size:11px}

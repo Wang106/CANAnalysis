@@ -41,6 +41,7 @@ async function scrub(page, value) {
 
     await page.setInputFiles('#logFile', path.resolve('tests/fixtures/gbt27930-2015/replay-synthetic.asc'));
     await page.waitForFunction(() => document.getElementById('replay').dataset.ready === '1');
+    await page.locator('#eventDetails summary').click();
     assert.equal(await page.locator('#replay').getAttribute('data-frames'), '30');
     assert.equal(await page.locator('#stageStrip').getAttribute('data-residue'), '1');
     assert.equal(await page.locator('#stageStrip').getAttribute('data-stage'), '');

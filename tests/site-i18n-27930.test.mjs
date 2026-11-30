@@ -39,7 +39,7 @@ assert.deepEqual(leftovers, [], '27930 page copy must translate without splicing
 
 for (const piece of [
   '识别到 ZLG CANTest 表头，但没有读出数据帧。',
-  '未读出数据帧。这份文本既不是可解析的经典 ASC，也不是 ZLG CANTest 导出。',
+  '未读出数据帧。这份文件既不是可解析的经典 ASC 或 BLF，也不是 ZLG CANTest 导出。',
   '位域按 GB/T 27930—2015 报文格式解码。RTS/CTS 只重组日志中的数据帧。BMV、BMT、BSP 不作为解码成功。超出规定长度且用 FF 补齐时标明不符合长度要求。电流、超时和 BSM 异常只作提示，不是故障结论。GB/T 27930-2011 和 GB/T 27930-2023 不在本次范围。未知报文不会被当成故障。',
 ]) {
   const english = translate(piece);

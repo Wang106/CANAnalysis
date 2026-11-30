@@ -1,7 +1,5 @@
-import {framesFromClassicAsc} from './can/gbt27930-2015.mjs';
 import {
   advanceCursor,
-  buildReplay,
   clampRate,
   createSnapshotFollower,
   filterEntries,
@@ -13,7 +11,6 @@ import {
   stepKey,
   transportText,
 } from './can/gbt27930-replay.mjs';
-import {parseZlgCanTest} from './can/zlg-text.mjs';
 
 const $ = (id) => document.getElementById(id);
 
@@ -88,6 +85,12 @@ function renderEvents(events) {
   const table = $('events');
   const wrap = $('eventScroll');
   const body = table.querySelector('tbody');
+  if (!$('eventDetails').open) {
+    wrap.onscroll = null;
+    body.replaceChildren();
+    table.hidden = true;
+    return;
+  }
   table.hidden = events.length === 0;
   const paintAll = () => {
     body.replaceChildren();
@@ -446,12 +449,11 @@ function setFilter(mode) {
   revealCurrent();
 }
 
-function loadReplay(parsed, skipped) {
+function loadReplay(ready) {
   stop();
   clearHint();
-  replay = buildReplay(parsed.frames);
-  replay.skipped = skipped;
-  entries = replay.entries;
+  replay = ready || {analysis: {edition: '', events: [], sessions: [], anomalies: []}, entries: [], origin: 0, seeks: [], skipped: []};
+  entries = replay.entries || [];
   follow = createSnapshotFollower(entries);
   play = playIndexes(entries, 'all');
   position = 0;
@@ -497,28 +499,69 @@ for (const button of document.querySelectorAll('#filters [data-filter]')) {
   button.addEventListener('click', () => setFilter(button.dataset.filter));
 }
 
+let worker = null;
+function analysisWorker() {
+  if (!worker) worker = new Worker('/gbt27930-worker.mjs', {type: 'module'});
+  return worker;
+}
+function parseLog(file, jobId) {
+  const job = analysisWorker();
+  return new Promise((resolve, reject) => {
+    const finish = (event) => {
+      if (event.data?.jobId !== jobId) return;
+      cleanup();
+      if (event.data.type === 'error') reject(new Error(event.data.message || '解析失败'));
+      else resolve(event.data);
+    };
+    const fail = () => {
+      cleanup();
+      reject(new Error('解析线程启动失败'));
+    };
+    function cleanup() {
+      job.removeEventListener('message', finish);
+      job.removeEventListener('error', fail);
+    }
+    job.addEventListener('message', finish);
+    job.addEventListener('error', fail);
+    job.postMessage({file, jobId});
+  });
+}
+$('eventDetails').addEventListener('toggle', () => renderEvents(replay?.analysis?.events || []));
 $('logFile').addEventListener('change', async () => {
   const token = ++generation;
   const file = $('logFile').files?.[0];
   if (!file) return;
   stop();
   $('fileNote').textContent = `${file.name} · 仅在当前浏览器解析`;
-  const body = await file.text();
-  if (token !== generation) return;
-  const zlg = parseZlgCanTest(body);
-  const asc = framesFromClassicAsc(body);
-  const parsed = zlg.header ? zlg : asc;
-  const note = $('emptyNote');
-  if (!parsed.frames.length) {
-    note.hidden = false;
-    note.textContent = zlg.header
-      ? '识别到 ZLG CANTest 表头，但没有读出数据帧。'
-      : '未读出数据帧。这份文本既不是可解析的经典 ASC，也不是 ZLG CANTest 导出。';
-  } else {
-    note.hidden = !zlg.header;
-    note.textContent = zlg.header ? zlg.unitNote : '';
+  $('emptyNote').hidden = true;
+  $('fdNote').hidden = true;
+  let parsed;
+  try {
+    parsed = await parseLog(file, token);
+  } catch (error) {
+    if (token !== generation) return;
+    $('emptyNote').hidden = false;
+    $('emptyNote').textContent = error.message || '解析失败';
+    loadReplay(null);
+    return;
   }
-  loadReplay(parsed, parsed.skipped || []);
+  if (token !== generation) return;
+  const note = $('emptyNote');
+  const fd = $('fdNote');
+  if (!parsed.frameCount) {
+    note.hidden = false;
+    note.textContent = parsed.header
+      ? '识别到 ZLG CANTest 表头，但没有读出数据帧。'
+      : '未读出数据帧。这份文件既不是可解析的经典 ASC 或 BLF，也不是 ZLG CANTest 导出。';
+  } else {
+    note.hidden = !parsed.header;
+    note.textContent = parsed.header ? parsed.unitNote : '';
+  }
+  if (parsed.fdLines?.length) {
+    fd.hidden = false;
+    fd.textContent = `识别到 ${parsed.fdLines.length} 行 CAN FD，不作为 27930 解码成功。也可先到格式转换页。`;
+  }
+  loadReplay(parsed.replay);
 });
 
 paint();

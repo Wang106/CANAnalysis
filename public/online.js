@@ -4,8 +4,8 @@
   const DEVICE_MODELS=[
     {value:'pcan_usb',label:'PEAK PCAN-USB',channels:1,fd:false},
     {value:'pcan_usb_fd',label:'PEAK PCAN-USB FD',channels:1,fd:true},
-    {value:'zlg_usbcan_i',label:'周立功 USBCAN-I',channels:1,fd:false},
-    {value:'zlg_usbcan_ii',label:'周立功 USBCAN-II',channels:2,fd:false},
+    {value:'zlg_usbcan_i',label:'周立功 USBCAN-I',channels:1,fd:false,listenOnlyConfirmed:false},
+    {value:'zlg_usbcan_ii',label:'周立功 USBCAN-II',channels:2,fd:false,listenOnlyConfirmed:false},
     {value:'zlg_usbcanfd',label:'周立功 USBCANFD',channels:2,fd:true},
     {value:'vector_vn16xx',label:'Vector VN16xx',channels:4,fd:true},
     {value:'vector_vn56xx',label:'Vector VN56xx',channels:4,fd:true},
@@ -24,13 +24,18 @@
     select.replaceChildren(...values.map(value=>new Option(label(value),String(value))));
   }
   function selectedModel(){return DEVICE_MODELS.find(item=>item.value===model.value)||DEVICE_MODELS[0];}
+  function modelBlocked(){return selectedModel().listenOnlyConfirmed===false;}
   function updateModel(){
     const item=selectedModel();
     fill(channel,Array.from({length:item.channels},(_,index)=>index+1),value=>`${t('通道')} ${value}`);
     const fdOption=busType.querySelector('option[value="fd"]');
     fdOption.disabled=!item.fd;
     if(!item.fd)busType.value='classic';
+    const note=byId('modelNote');
+    note.hidden=!modelBlocked();
+    note.textContent=modelBlocked()?'周立功 USBCAN-I/II 没有已确认的只听参数，不能连接。':'';
     updateBusType();
+    setControls(connected);
   }
   function updateBusType(){
     const fd=busType.value==='fd';
@@ -46,7 +51,7 @@
   }
   function setControls(isConnected){
     connected=isConnected;
-    connectButton.disabled=!socket||socket.readyState!==WebSocket.OPEN||isConnected;
+    connectButton.disabled=modelBlocked()||!socket||socket.readyState!==WebSocket.OPEN||isConnected;
     disconnectButton.disabled=!isConnected;
     for(const input of byId('connectionForm').querySelectorAll('select'))input.disabled=isConnected;
   }
@@ -98,7 +103,11 @@
   updateModel();clearFrames();
   model.addEventListener('change',updateModel);busType.addEventListener('change',updateBusType);
   probeButton.addEventListener('click',openBridge);
-  byId('connectionForm').addEventListener('submit',event=>{event.preventDefault();setConnection('','正在连接设备…');send({action:'connect',config:connectionConfig()});});
+  byId('connectionForm').addEventListener('submit',event=>{
+    event.preventDefault();
+    if(modelBlocked()){setConnection('error','周立功 USBCAN-I/II 没有已确认的只听参数，不能连接。');return;}
+    setConnection('','正在连接设备…');send({action:'connect',config:connectionConfig()});
+  });
   disconnectButton.addEventListener('click',()=>send({action:'disconnect'}));
   byId('clearButton').addEventListener('click',clearFrames);
   window.addEventListener('beforeunload',()=>{if(connected)send({action:'disconnect'});socket?.close();});

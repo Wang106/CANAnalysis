@@ -1,7 +1,7 @@
 import {applyScale, decodePhysical, signalFitsDlc, unsignedRaw} from './codec.mjs';
 import {parseDbcFloatTypeLine, parseDbcMessageLine, parseDbcSignalLine, parseDbcValueLine} from './dbc-text.mjs';
 import {createDbcAccumulator, offlineDbcView, parseDBC} from './dbc-parse.mjs';
-import {parseClassicAscDataLine} from './asc-text.mjs';
+import {parseAscCanFdLine, parseClassicAscDataLine} from './asc-text.mjs';
 
 globalThis.__canCodec = {
   applyScale,
@@ -16,4 +16,5 @@ globalThis.__canCodec = {
   createDbcAccumulator,
   offlineDbcView,
   parseClassicAscDataLine,
+  parseAscCanFdLine,
 };

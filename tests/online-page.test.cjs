@@ -38,5 +38,9 @@ assert.match(script,/listenOnly:\s*true/,'the first release must enforce receive
 assert.match(script,/action:\s*'connect'/);
 assert.match(script,/action:\s*'disconnect'/);
 assert.match(script,/action:\s*'list_devices'/);
+assert.match(script,/listenOnlyConfirmed:\s*false/,'USBCAN-I/II must be marked as having no confirmed listen-only mode');
+assert.match(script,/没有已确认的只听参数/);
+assert.match(html,/id="modelNote"/,'the online page must explain why USBCAN-I\/II cannot connect');
+assert.match(script,/message\.type==='stats'/,'dropped frame stats from the bridge must update the counter');
 
 console.log('PASS: online connection page contract');
