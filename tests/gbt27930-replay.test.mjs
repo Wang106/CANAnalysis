@@ -20,12 +20,10 @@ import {
   stepKey,
   transportText,
 } from '../public/can/gbt27930-replay.mjs';
-import {parseZlgCanTest} from '../public/can/zlg-text.mjs';
-
 const asc = readFileSync('tests/fixtures/gbt27930-2015/replay-synthetic.asc', 'utf8');
-const zlg = readFileSync('tests/fixtures/gbt27930-2015/replay-zlg-synthetic.txt', 'utf8');
 const pageSource = readFileSync('public/gbt27930.js', 'utf8');
 const pageHtml = readFileSync('public/gbt27930.html', 'utf8');
+const workerSource = readFileSync('public/gbt27930-worker.mjs', 'utf8');
 
 function frame(time, id, data, extra = {}) {
   return {time, id, data, extended: extra.extended !== false, direction: extra.direction, sourceLine: extra.sourceLine ?? null};
@@ -226,20 +224,25 @@ test('key events, gap skipping, frame stepping and session lock stay determinist
   assert.equal(filterEntries(entries, 'key').every(entry => entry.key), true);
 });
 
-test('ASC keeps Rx and Tx, and ZLG keeps 接收 and 发送', () => {
+test('ASC keeps Rx and Tx, and a direction string stays on the entry', () => {
   const {entries} = replayFixture();
   assert.equal(entries[0].direction, 'Rx');
   assert.equal(entries.find(entry => entry.code === 'CRO').direction, 'Tx');
-  const parsed = parseZlgCanTest(zlg);
-  assert.match(zlg, /synthetic/);
-  const replay = buildReplay(parsed.frames);
-  assert.deepEqual(replay.entries.map(entry => entry.direction), ['接收', '发送']);
-  assert.equal(replay.entries[1].time, 0.3);
-  assert.equal(replay.entries[1].code, 'BCL');
+  const echoed = buildReplay([
+    frame(0, canId(6, 0x26, 0xf4, 0x56), [1, 1, 0], {direction: '接收'}),
+    frame(0.3, canId(6, 0x10, 0x56, 0xf4), [0xa0, 0x0f, 0x88, 0x13, 1], {direction: '发送'}),
+  ]);
+  assert.deepEqual(echoed.entries.map(entry => entry.direction), ['接收', '发送']);
+  assert.equal(echoed.entries[1].time, 0.3);
+  assert.equal(echoed.entries[1].code, 'BCL');
 });
 
 test('the page does not put frame fields into the address bar or the console', () => {
-  assert.match(pageHtml, /ZLG 时间默认按 0\.1 ms\/计数推测/);
+  assert.doesNotMatch(pageHtml, /ZLG|CANTest/);
+  assert.match(pageHtml, /accept="\.asc,\.blf"/);
+  assert.match(pageHtml, /不用 CTS/);
+  assert.doesNotMatch(pageSource, /ZLG|CANTest|parseZlgCanTest|zlg:\s*true|zlg-text/);
+  assert.doesNotMatch(workerSource, /zlg:\s*true|parseZlgCanTest|zlg-text/);
   assert.match(pageSource, /requestAnimationFrame/);
   assert.doesNotMatch(pageSource, /console\.(log|info|debug|warn|error)/);
   assert.doesNotMatch(pageSource, /history\.|location\.(search|hash|href\s*=)|URLSearchParams/);

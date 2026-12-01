@@ -33,8 +33,9 @@ async function scrub(page, value) {
     });
     const response = await page.goto(preview.url + '/gbt27930');
     assert.equal(response.status(), 200);
-    assert.match(await page.locator('#timeNote').innerText(), /ZLG 时间默认按 0\.1 ms\/计数推测/);
+    assert.doesNotMatch(await page.locator('#timeNote').innerText(), /ZLG|CANTest/);
     assert.match(await page.locator('#timeNote').innerText(), /不用 CTS/);
+    assert.equal(await page.locator('#logFile').getAttribute('accept'), '.asc,.blf');
     assert.equal(await page.locator('#stageBoxes [data-stage]').count(), 5);
     assert.equal(await page.locator('#stageBoxes span.is-current').count(), 0);
     assert.equal(await page.locator('#stageState').innerText(), '未开始');
@@ -162,11 +163,11 @@ async function scrub(page, value) {
     await page.locator('#pause').click();
 
     await page.setInputFiles('#logFile', path.resolve('tests/fixtures/gbt27930-2015/replay-zlg-synthetic.txt'));
-    await page.waitForFunction(() => document.getElementById('frameDirection').textContent === '接收');
-    assert.match(await page.locator('#emptyNote').innerText(), /0\.1 ms/);
-    assert.match(await page.locator('#timeNote').innerText(), /ZLG 时间默认按 0\.1 ms\/计数推测/);
-    await page.locator('#nextFrame').click();
-    assert.equal(await page.locator('#frameDirection').innerText(), '发送');
+    await page.waitForFunction(() => document.getElementById('emptyNote').textContent.includes('不读取 ZLG'));
+    assert.equal(await page.locator('#replay').getAttribute('data-ready'), '0');
+    assert.equal(await page.locator('#replay').getAttribute('data-frames'), '0');
+    assert.equal(await page.locator('#frameDirection').innerText(), '—');
+    assert.doesNotMatch(await page.locator('#timeNote').innerText(), /ZLG|CANTest/);
 
     await page.setViewportSize({width: 390, height: 844});
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
