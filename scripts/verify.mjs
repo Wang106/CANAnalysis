@@ -39,6 +39,7 @@ export function createPlan({node = process.execPath, python = pythonCommand()} =
       check('public/can/asc-text.mjs'),
       check('public/gbt27930-worker.mjs'),
       check('public/j1939-worker.mjs'),
+      check('public/can/zlg-header.mjs'),
       check('public/can/zlg-text.mjs'),
       check('public/j1939.js'),
       check('scripts/generate-version.mjs'),

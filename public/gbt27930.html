@@ -9,9 +9,9 @@
   <link rel="icon" href="/icon.png" type="image/png">
   <link rel="stylesheet" href="/gbt27930.css?v=gbt27930-replay-1">
   <link rel="stylesheet" href="/site-nav.css?v=mobile-nav-switcher-separated-20260926">
-  <script src="/site-i18n.js?v=mobile-nav-switcher-separated-20260926" defer></script>
+  <script src="/site-i18n.js?v=gbt27930-asc-blf-1" defer></script>
   <script src="/site-nav.js?v=fixed-nav-20260923" defer></script>
-  <script src="/gbt27930.js?v=gbt27930-replay-1" type="module"></script>
+  <script src="/gbt27930.js?v=gbt27930-asc-blf-1" type="module"></script>
 </head>
 <body>
   <nav id="topNav" class="nav-open nav-fixed" aria-label="本站栏目">
@@ -39,7 +39,7 @@
     <section class="intro">
       <div class="eyebrow">GB/T 27930—2015 · OFFLINE</div>
       <h1>27930解析 <span>2015 离线</span></h1>
-      <p id="coverage">GB/T 27930—2015 离线分析读取本地经典 ASC、BLF 或 ZLG CANTest 文本。多包使用日志里已经出现的 BAM 或 RTS/CTS/EOM 重组，本页不发送。导入后按时间线回放，播放不再重新解析。这不是实物验收，也不是协议一致性认证。合成样例不等于真实设备兼容。</p>
+      <p id="coverage">GB/T 27930—2015 离线分析读取本地经典 ASC 或 BLF。多包使用日志里已经出现的 BAM 或 RTS/CTS/EOM 重组，本页不发送。导入后按时间线回放，播放不再重新解析。这不是实物验收，也不是协议一致性认证。合成样例不等于真实设备兼容。</p>
     </section>
     <p class="limit" id="limits">位域按 GB/T 27930—2015 报文格式解码。RTS/CTS 只重组日志中的数据帧。BMV、BMT、BSP 不作为解码成功。超出规定长度且用 FF 补齐时标明不符合长度要求。电流、超时和 BSM 异常只作提示，不是故障结论。GB/T 27930-2011 和 GB/T 27930-2023 不在本次范围。未知报文不会被当成故障。</p>
     <section class="panel" id="replay" data-ready="0" data-frames="0" data-rate="1">
@@ -57,10 +57,10 @@
           <p id="stopLamp" class="stop-lamp">中止 / 错误：无</p>
         </div>
       </div>
-      <label for="logFile">选择经典 ASC、BLF 或 ZLG 文本</label>
-      <input id="logFile" type="file" accept=".asc,.blf,.txt,text/plain">
+      <label for="logFile">选择经典 ASC 或 BLF</label>
+      <input id="logFile" type="file" accept=".asc,.blf">
       <p id="fileNote">文件留在浏览器里，不会上传。</p>
-      <p id="timeNote">ZLG 时间默认按 0.1 ms/计数推测。播放时钟用日志时间，不用 CTS 下发的日历时间。</p>
+      <p id="timeNote">播放时钟用日志时间，不用 CTS 下发的日历时间。</p>
       <p id="emptyNote" class="limit" hidden></p>
       <p id="fdNote" class="limit" hidden></p>
       <fieldset id="replayControls" class="controls" disabled>

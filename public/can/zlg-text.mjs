@@ -2,13 +2,12 @@
 // the periods stated for CHM, CRM, CEM, CCS and CST in the public GB/T 27930-2015
 // restatement, but it is still an inference: the exporter does not print the unit.
 
+import {isZlgCanTestHeader} from './zlg-header.mjs';
+
+export {isZlgCanTestHeader};
 export const ZLG_TIME_UNIT_SECONDS = 0.0001;
 export const ZLG_TIME_UNIT_NOTE = '时间按 0.1 ms/计数换算。这是对照公开报文周期作出的推测，不是设备说明书给出的单位。';
 const WRAP = 0x100000000;
-
-export function isZlgCanTestHeader(line) {
-  return /序号/.test(line) && /时间标识/.test(line) && /帧ID/.test(line) && /数据长度/.test(line) && /数据/.test(line);
-}
 
 const ROW = /^\s*(\d+)\s+(接收|发送)\s+(0x[0-9a-f]+|\d+)\s+(0x[0-9a-f]+|\d+)\s+(数据帧|远程帧)\s+(标准帧|扩展帧)\s+(0x[0-9a-f]+|\d+)\s*(.*?)\s*$/i;
 

@@ -38,8 +38,9 @@ for (const piece of chinesePieces(html)) {
 assert.deepEqual(leftovers, [], '27930 page copy must translate without splicing leftover Chinese');
 
 for (const piece of [
-  '识别到 ZLG CANTest 表头，但没有读出数据帧。',
-  '未读出数据帧。这份文件既不是可解析的经典 ASC 或 BLF，也不是 ZLG CANTest 导出。',
+  '这一页只读取 ASC 和 BLF，不读取 ZLG 文本。',
+  '未读出数据帧。这份文件不是可解析的经典 ASC 或 BLF。',
+  '播放时钟用日志时间，不用 CTS 下发的日历时间。',
   '位域按 GB/T 27930—2015 报文格式解码。RTS/CTS 只重组日志中的数据帧。BMV、BMT、BSP 不作为解码成功。超出规定长度且用 FF 补齐时标明不符合长度要求。电流、超时和 BSM 异常只作提示，不是故障结论。GB/T 27930-2011 和 GB/T 27930-2023 不在本次范围。未知报文不会被当成故障。',
 ]) {
   const english = translate(piece);

@@ -20,17 +20,30 @@ assert.equal(parseAscCanFdLine(asc.split('\n').find(line => line.includes('CANFD
 assert.equal(parseAscCanFdLine('0.1 CANFD').kind, 'fd-invalid');
 assert.equal(parseAscCanFdLine('0.000 1 100 Rx d 2 11 22'), null);
 
-const ascLog = await readTextLog(asc, {zlg: true});
+const ascLog = await readTextLog(asc);
 assert.equal(ascLog.format, 'asc');
 assert.equal(ascLog.frames.length, 1);
 assert.deepEqual(ascLog.fdLines, [5]);
 assert.deepEqual(ascLog.frames[0].data, [0x11, 0x22]);
 
-const zlgLog = await readTextLog(zlg, {zlg: true});
-assert.equal(zlgLog.format, 'zlg');
-assert.equal(zlgLog.header, true);
-assert.equal(zlgLog.frames[0].direction, '接收');
-await assert.rejects(() => readTextLog(zlg, {zlg: false}), /不读取 ZLG/);
+await assert.rejects(() => readTextLog(zlg), (error) => {
+  assert.equal(error.code, 'zlg-unsupported');
+  assert.match(error.message, /不读取 ZLG/);
+  return true;
+});
+await assert.rejects(() => readTextLog(zlg, {zlg: true}), /不读取 ZLG/);
+const zlgFile = new File([zlg], 'synthetic.txt');
+await assert.rejects(() => readAnalysisLog(zlgFile), /不读取 ZLG/);
+await assert.rejects(() => readAnalysisLog(zlgFile, {zlg: true}), /不读取 ZLG/);
+const utf16 = Buffer.from(`\uFEFF${zlg}`, 'utf16le');
+await assert.rejects(() => readAnalysisLog(new File([utf16], 'synthetic-utf16.txt')), /不读取 ZLG/);
+// The same synthetic header and one data row, encoded as GB18030. Not an equipment export.
+const gb18030 = Buffer.from('d0f2bac520b4abcae4b7bdcff220cab1bce4b1eacab620d6a1494420d6a1c0e0d0cd20d6a1b8f1cabd20cafdbeddb3a4b6c820cafdbedd0a3120bdd3cad5203020307831303020cafdbeddd6a120c0a9d5b9d6a120322031312032320a', 'hex');
+assert.match(new TextDecoder('gb18030').decode(gb18030), /序号/);
+await assert.rejects(() => readAnalysisLog(new File([gb18030], 'synthetic-gb18030.txt')), /不读取 ZLG/);
+const ascFile = await readAnalysisLog(new File([asc], 'synthetic.asc'));
+assert.equal(ascFile.format, 'asc');
+assert.equal(ascFile.frames.length, 1);
 
 const writer = blfWriter();
 writer.add({time: 0.2, channel: 1, rx: false, id: 0x181056f4, extended: true, dlc: 2, data: Uint8Array.of(0x11, 0x22)});
@@ -38,7 +51,7 @@ writer.add({time: 0.3, channel: 1, rx: true, id: 0x100, extended: true, fd: true
 const blf = new File([await writer.finish().arrayBuffer()], 'synthetic.blf');
 assert.equal(await sniffLog(blf), 'blf');
 assert.equal(await sniffLog(new File([asc], 'synthetic.asc')), 'text');
-const blfLog = await readAnalysisLog(blf, {zlg: true});
+const blfLog = await readAnalysisLog(blf);
 assert.equal(blfLog.format, 'blf');
 assert.equal(blfLog.frames.length, 1);
 assert.equal(blfLog.frames[0].direction, 'Tx');
@@ -46,13 +59,25 @@ assert.equal(blfLog.frames[0].id, 0x181056f4);
 assert.deepEqual(blfLog.fdLines, [2]);
 
 const page = readFileSync('public/gbt27930.js', 'utf8');
+const html = readFileSync('public/gbt27930.html', 'utf8');
+const worker = readFileSync('public/gbt27930-worker.mjs', 'utf8');
+const reader = readFileSync('public/can/log-frames.mjs', 'utf8');
 const j1939 = readFileSync('public/j1939.js', 'utf8');
 assert.match(page, /gbt27930-worker\.mjs/);
 assert.doesNotMatch(page, /file\.text\(/);
-assert.doesNotMatch(page, /parseZlgCanTest|framesFromClassicAsc/);
+assert.doesNotMatch(page, /parseZlgCanTest|framesFromClassicAsc|zlg-text|ZLG|CANTest/);
+assert.doesNotMatch(html, /ZLG|CANTest/);
+assert.match(html, /accept="\.asc,\.blf"/);
+assert.doesNotMatch(worker, /zlg:\s*true|parseZlgCanTest|zlg-text|file\.text\(/);
+assert.match(worker, /readAnalysisLog/);
+assert.doesNotMatch(reader, /parseZlgCanTest|zlg-text/);
+assert.match(reader, /readBLF/);
+assert.match(reader, /arrayBuffer/);
 assert.match(j1939, /j1939-worker\.mjs/);
 assert.doesNotMatch(j1939, /file\.text\(/);
 assert.match(j1939, /eventScroll/);
 assert.doesNotMatch(readFileSync('public/j1939.html', 'utf8'), /ZLG/);
+assert.doesNotMatch(readFileSync('public/j1939-worker.mjs', 'utf8'), /zlg:\s*true|parseZlgCanTest/);
+assert.match(readFileSync('public/converters/text.mjs', 'utf8'), /parseZlgCanTestRow/);
 
-console.log('PASS: analysis logs detect ASC, BLF and ZLG once, and CAN FD is recorded');
+console.log('PASS: analysis logs read ASC and BLF, reject ZLG, and record CAN FD');

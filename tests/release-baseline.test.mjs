@@ -56,7 +56,7 @@ test('git manifest uses the committer timestamp of HEAD', () => {
   assert.equal(manifest.commit, git(['rev-parse', 'HEAD']));
   assert.equal(manifest.committedAt, git(['log', '-1', '--format=%cI']));
   assert.equal(manifest.shortCommit, manifest.commit.slice(0, 8));
-  assert.equal(manifest.version, '1.3.0');
+  assert.equal(manifest.version, '1.3.1');
   assert.equal(manifest.commitSource, 'git-committer');
   assert.notEqual(manifest.committedAt.slice(0, 10), '2000-01-01');
   assert.notEqual(manifest.generatedAt, manifest.committedAt);

@@ -501,7 +501,7 @@ for (const button of document.querySelectorAll('#filters [data-filter]')) {
 
 let worker = null;
 function analysisWorker() {
-  if (!worker) worker = new Worker('/gbt27930-worker.mjs', {type: 'module'});
+  if (!worker) worker = new Worker('/gbt27930-worker.mjs?v=gbt27930-asc-blf-1', {type: 'module'});
   return worker;
 }
 function parseLog(file, jobId) {
@@ -550,12 +550,10 @@ $('logFile').addEventListener('change', async () => {
   const fd = $('fdNote');
   if (!parsed.frameCount) {
     note.hidden = false;
-    note.textContent = parsed.header
-      ? '识别到 ZLG CANTest 表头，但没有读出数据帧。'
-      : '未读出数据帧。这份文件既不是可解析的经典 ASC 或 BLF，也不是 ZLG CANTest 导出。';
+    note.textContent = '未读出数据帧。这份文件不是可解析的经典 ASC 或 BLF。';
   } else {
-    note.hidden = !parsed.header;
-    note.textContent = parsed.header ? parsed.unitNote : '';
+    note.hidden = true;
+    note.textContent = '';
   }
   if (parsed.fdLines?.length) {
     fd.hidden = false;

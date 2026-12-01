@@ -4,7 +4,7 @@ import {analyzeJ1939} from './can/j1939.mjs';
 self.onmessage = async ({data}) => {
   const jobId = data.jobId;
   try {
-    const parsed = await readAnalysisLog(data.file, {zlg: false});
+    const parsed = await readAnalysisLog(data.file);
     const result = analyzeJ1939(parsed.frames, {fdLines: parsed.fdLines});
     self.postMessage({type: 'done', jobId, result, fdLines: parsed.fdLines || [], format: parsed.format});
   } catch (error) {
